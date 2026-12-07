@@ -1786,8 +1786,11 @@ Owners can cancel from Billing Overview or the Plans current-plan card using one
 ## Organization secrets
 
 Open **Infrastructure → Secrets** to manage credentials for the selected organization.
-Members with `read:secrets` can page through names and allowed hosts. Expand a row for
-its immutable ID, request header templates and guest placeholder.
+Members with `read:secrets` can page through the list. Each row shows the secret name
+and every allowed host, with hosts below the name on narrow screens.
+
+Select a row, or focus it and press Enter or Space, to see its request header
+templates, guest placeholder and immutable ID.
 
 With `write:secrets`, choose **Create secret**, enter the value in the masked field
 and supply at least one host and one header. For example, a template of
@@ -1797,7 +1800,7 @@ Each template takes one literal `{value}`.
 Closing the form, creating the secret or
 switching organizations clears the draft. Saved records show routing metadata.
 
-To remove a secret, choose **Delete** on its row and confirm the name.
+To remove a secret, expand its row, choose **Delete secret** and confirm the name.
 A Box that references the secret prevents removal, even while stopped. Destroy the
 referencing Box before retrying.
 

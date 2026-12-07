@@ -68,6 +68,10 @@ function fillSecret() {
 function submit() {
   click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create secret' }))
 }
+async function selectDelete() {
+  click(await screen.findByText(original.name))
+  click(button('Delete secret registry'))
+}
 function deferred() {
   let finish!: (value: Reply) => void
   const pending = new Promise<Reply>((resolve) => {
@@ -98,6 +102,22 @@ afterEach(() => {
 })
 
 describe('organization secrets', () => {
+  it('shows every allowed host in the summary and puts deletion inside the expanded details', async () => {
+    const hosts = ['ghcr.io', 'registry.example.test']
+    respond = () => reply(200, { secrets: [{ ...original, hosts }] })
+    render()
+    const name = await screen.findByText(original.name)
+    const details = name.closest('details')!
+    const summary = name.closest('summary')!
+    for (const host of hosts) expect(within(summary).getByText(host)).toBeTruthy()
+    expect(details.open).toBe(false)
+    click(summary)
+    expect(details.open).toBe(true)
+    const remove = within(details).getByRole('button', { name: 'Delete secret registry' })
+    expect(summary.contains(remove)).toBe(false)
+    click(remove)
+    expect(screen.getByRole('dialog').textContent).toContain('Delete registry?')
+  })
   it('pages read-only routing metadata using the opaque cursor and selected organization', async () => {
     session.write = false
     const cursor = '+/= opaque'
@@ -134,7 +154,7 @@ describe('organization secrets', () => {
       return reply(200, { secrets: saved ? [original] : [] })
     }
     render()
-    await screen.findByText('No secrets on this page')
+    await screen.findByText('No organization secrets yet')
     fillSecret()
     expect(screen.getByLabelText('Secret value').getAttribute('type')).toBe('password')
     input('Template', 'missing')
@@ -212,7 +232,7 @@ describe('organization secrets', () => {
     session.org = 'b'
     render()
     expect(screen.queryByRole('dialog')).toBeNull()
-    await screen.findByText('No secrets on this page')
+    await screen.findByText('No organization secrets yet')
     await act(async () => late.finish(reply(200, { secrets: [original] })))
     expect(screen.queryByText('registry')).toBeNull()
     expect(requests.at(-1)?.params.pageToken).toBeUndefined()
@@ -230,7 +250,7 @@ describe('organization secrets', () => {
       return reply(200, { secrets: deleted ? [] : [original] })
     }
     render()
-    click(await screen.findByRole('button', { name: 'Delete registry' }))
+    await selectDelete()
     expect(screen.getByRole('dialog').textContent).toContain('Delete registry?')
     click(button('Delete secret'))
     if (status === 409 || status === 403) {
@@ -239,7 +259,7 @@ describe('organization secrets', () => {
       expect(screen.getByText('registry')).toBeTruthy()
       expect(requests).toHaveLength(2)
     } else {
-      await screen.findByText('No secrets on this page')
+      await screen.findByText('No organization secrets yet')
       expect(requests).toHaveLength(3)
       expect(screen.queryByText('registry')).toBeNull()
       expect(screen.getByText(status === 204 ? 'Secret deleted.' : /no longer available/)).toBeTruthy()
@@ -259,7 +279,7 @@ describe('organization secrets', () => {
       return reply(204)
     }
     render()
-    click(await screen.findByRole('button', { name: 'Delete registry' }))
+    await selectDelete()
     click(button('Delete secret'))
     await screen.findByText(/could not be confirmed/)
     await screen.findByText(replacement.id)
@@ -274,7 +294,7 @@ describe('organization secrets', () => {
     const late = deferred()
     respond = ({ method }) => (method === 'delete' ? late.pending : reply(200, { secrets: [original] }))
     render()
-    click(await screen.findByRole('button', { name: 'Delete registry' }))
+    await selectDelete()
     click(button('Delete secret'))
     await waitFor(() => expect(requests).toHaveLength(2))
     session.org = 'b'

@@ -8,13 +8,15 @@ import { AsciiButton } from '@/components/ascii'
 import { CreateSecretDialog } from '@/components/CreateSecretDialog'
 import { ResourceEmptyState, ResourceErrorState, ResourceLoadingState } from '@/components/ResourceLayout'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
-import { KeyRound, Plus } from '@/components/ui/icon'
+import { ChevronRight, KeyRound, Plus } from '@/components/ui/icon'
 import { useApi } from '@/hooks/useApi'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { useSelectedOrganization } from '@/hooks/useSelectedOrganization'
 
 const statusOf = (error: unknown) => (error instanceof BoxliteError ? error.statusCode : undefined)
 const denied = 'You do not have permission to perform this action.'
+
+const columns = 'sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-x-6'
 
 const creationErrors: Record<number, string> = {
   400: 'Check the secret fields, allowed hosts and header templates.',
@@ -37,8 +39,8 @@ function OrganizationSecrets({ org, canRead, canWrite }: { org: string; canRead:
     staleTime: 0,
     retry: false,
   })
-  const [creating, setCreating] = useState(false)
-  const [target, setTarget] = useState<Pick<SecretMetadata, 'id' | 'name'> | null>(null)
+  const [dialog, setDialog] = useState<'create' | Pick<SecretMetadata, 'id' | 'name'> | null>(null)
+  const target = dialog === 'create' ? null : dialog
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
 
@@ -47,13 +49,17 @@ function OrganizationSecrets({ org, canRead, canWrite }: { org: string; canRead:
     setTokens([])
     setRevision((value) => value + 1)
   }
+  function showDialog(next: typeof dialog) {
+    setNotice('')
+    setDialog(next)
+  }
   async function create(spec: SecretSpec) {
     if (!canWrite || busy) return
     setBusy(true)
     setNotice('')
     try {
       await api.createOrganizationSecret(org, spec)
-      setCreating(false)
+      setDialog(null)
       setNotice('Secret created.')
       if (canRead) refresh()
     } catch (error) {
@@ -68,7 +74,7 @@ function OrganizationSecrets({ org, canRead, canWrite }: { org: string; canRead:
     setNotice('')
     try {
       await api.deleteOrganizationSecret(org, target.id)
-      setTarget(null)
+      setDialog(null)
       setNotice('Secret deleted.')
       refresh()
     } catch (error) {
@@ -81,7 +87,7 @@ function OrganizationSecrets({ org, canRead, canWrite }: { org: string; canRead:
           break
         case 404:
           setNotice('This secret is no longer available.')
-          setTarget(null)
+          setDialog(null)
           refresh()
           break
         default:
@@ -97,22 +103,18 @@ function OrganizationSecrets({ org, canRead, canWrite }: { org: string; canRead:
   return (
     <main className="page-container space-y-5 pt-5 lg:pt-[26px]">
       <header className="resource-page-header flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-page font-semibold">Secrets</h1>
+        <div>
+          <h1 className="font-display text-page font-semibold">Secrets</h1>
+          <p className="mt-1 text-body text-muted-foreground">Credentials your Boxes use to call external hosts.</p>
+        </div>
         {canWrite && (
-          <AsciiButton
-            variant="primary"
-            disabled={busy}
-            onClick={() => {
-              setNotice('')
-              setCreating(true)
-            }}
-          >
+          <AsciiButton variant="primary" disabled={busy} onClick={() => showDialog('create')}>
             <Plus />
             Create secret
           </AsciiButton>
         )}
       </header>
-      {!target && !creating && notice && <p role="status">{notice}</p>}
+      {!dialog && notice && <p role="status">{notice}</p>}
       {!canRead ? (
         <ResourceEmptyState title="Permission required to view secrets" icon={<KeyRound />} />
       ) : list.isError ? (
@@ -124,53 +126,75 @@ function OrganizationSecrets({ org, canRead, canWrite }: { org: string; canRead:
         />
       ) : list.isPending ? (
         <ResourceLoadingState title="Loading secrets…" />
+      ) : list.data.secrets.length === 0 ? (
+        <ResourceEmptyState
+          title={tokens.length ? 'No secrets on this page' : 'No organization secrets yet'}
+          icon={<KeyRound />}
+        />
       ) : (
-        <>
-          {list.data.secrets.length === 0 && <ResourceEmptyState title="No secrets on this page" icon={<KeyRound />} />}
-          <ul className="divide-y divide-border">
-            {list.data.secrets.map((secret) => (
-              <li className="flex items-start justify-between gap-4 py-3" key={secret.id}>
-                <details className="min-w-0 flex-1">
-                  <summary className="cursor-pointer break-words">
-                    <strong>{secret.name}</strong>
-                    <span className="ml-3 font-mono text-muted-foreground">{secret.hosts.join(', ')}</span>
-                  </summary>
-                  <dl className="mt-3 grid gap-1 break-all pl-4">
-                    <dt>ID</dt>
-                    <dd className="font-mono">{secret.id}</dd>
-                    <dt>Headers</dt>
-                    <dd>
-                      {Object.entries(secret.headers).map(([name, template]) => (
-                        <div key={name} className="whitespace-pre-wrap font-mono">
-                          {name}: {template}
-                        </div>
-                      ))}
-                    </dd>
-                    <dt>Guest placeholder</dt>
-                    <dd className="font-mono">{secret.placeholder}</dd>
-                  </dl>
-                </details>
+        <section aria-label="Organization secrets" className="border-y border-border">
+          <div className={`resource-list-head hidden sm:grid ${columns}`} aria-hidden="true">
+            <span className="pl-6">Name</span>
+            <span>Allowed hosts</span>
+          </div>
+          {list.data.secrets.map((secret) => (
+            <details key={secret.id} className="group border-b border-border/60 last:border-0">
+              <summary
+                className={`grid ${columns} cursor-pointer list-none items-center gap-y-2 px-4 py-3.5 hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden`}
+              >
+                <span className="flex min-w-0 items-center gap-2 font-mono text-body font-semibold [overflow-wrap:anywhere]">
+                  <ChevronRight
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground group-open:rotate-90"
+                  />
+                  {secret.name}
+                </span>
+                <span className="flex min-w-0 flex-wrap items-center gap-1.5 pl-6 sm:pl-0">
+                  <span className="text-meta text-muted-foreground sm:sr-only">Allowed hosts</span>
+                  {secret.hosts.map((host, index) => (
+                    <code
+                      key={index}
+                      className="max-w-full rounded-sm bg-muted px-2 py-0.5 text-meta [overflow-wrap:anywhere]"
+                    >
+                      {host}
+                    </code>
+                  ))}
+                </span>
+              </summary>
+              <div className="space-y-3 border-t border-border/60 bg-muted/30 px-4 py-4 sm:pl-10">
+                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-meta [&>dt]:text-muted-foreground [&>dd]:font-mono [&>dd]:[overflow-wrap:anywhere]">
+                  <dt>Request headers</dt>
+                  <dd>
+                    {Object.entries(secret.headers).map(([name, template]) => (
+                      <div key={name} className="whitespace-pre-wrap">
+                        {name}: {template}
+                      </div>
+                    ))}
+                  </dd>
+                  <dt>Guest placeholder</dt>
+                  <dd>{secret.placeholder}</dd>
+                  <dt>Secret ID</dt>
+                  <dd>{secret.id}</dd>
+                </dl>
                 {canWrite && (
                   <AsciiButton
                     size="sm"
                     variant="quiet-danger"
                     disabled={busy}
-                    aria-label={`Delete ${secret.name}`}
-                    onClick={() => {
-                      setNotice('')
-                      setTarget({ id: secret.id, name: secret.name })
-                    }}
+                    aria-label={`Delete secret ${secret.name}`}
+                    onClick={() => showDialog({ id: secret.id, name: secret.name })}
                   >
-                    Delete
+                    Delete secret
                   </AsciiButton>
                 )}
-              </li>
-            ))}
-          </ul>
-        </>
+              </div>
+            </details>
+          ))}
+        </section>
       )}
       {canRead && (tokens.length > 0 || next) && (
-        <nav className="flex gap-2" aria-label="Secret pages">
+        <nav className="flex flex-wrap items-center gap-2" aria-label="Secret pages">
+          <span className="mr-auto text-meta text-muted-foreground">Page {tokens.length + 1}</span>
           <AsciiButton disabled={!tokens.length} onClick={() => setTokens(tokens.slice(0, -1))}>
             Previous page
           </AsciiButton>
@@ -179,17 +203,17 @@ function OrganizationSecrets({ org, canRead, canWrite }: { org: string; canRead:
           </AsciiButton>
         </nav>
       )}
-      {creating && (
-        <CreateSecretDialog busy={busy} error={notice} onClose={() => setCreating(false)} onCreate={create} />
+      {dialog === 'create' && (
+        <CreateSecretDialog busy={busy} error={notice} onClose={() => showDialog(null)} onCreate={create} />
       )}
       {target && (
-        <Dialog open onOpenChange={(open) => !open && setTarget(null)}>
+        <Dialog open onOpenChange={(open) => !open && showDialog(null)}>
           <DialogContent>
             <DialogTitle>Delete {target.name}?</DialogTitle>
             <DialogDescription>This permanently removes this secret from the organization.</DialogDescription>
             {notice && <p role="alert">{notice}</p>}
             <DialogFooter>
-              <AsciiButton onClick={() => setTarget(null)}>Cancel</AsciiButton>
+              <AsciiButton onClick={() => showDialog(null)}>Cancel</AsciiButton>
               <AsciiButton variant="dangerSolid" disabled={busy} onClick={remove}>
                 Delete secret
               </AsciiButton>
