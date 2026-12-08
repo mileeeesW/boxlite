@@ -138,29 +138,47 @@ function OrganizationSecrets({ org, canRead, canWrite }: { org: string; canRead:
             <span>Allowed hosts</span>
           </div>
           {list.data.secrets.map((secret) => (
-            <details key={secret.id} className="group relative border-b border-border/60 last:border-0">
-              <summary
-                className={`grid ${columns} cursor-pointer list-none items-center gap-y-2 py-3.5 pl-4 hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden`}
-              >
-                <span className="flex min-w-0 items-center gap-2 font-mono text-body font-semibold [overflow-wrap:anywhere]">
-                  <ChevronRight
-                    aria-hidden="true"
-                    className="size-4 shrink-0 text-muted-foreground group-open:rotate-90"
-                  />
-                  {secret.name}
-                </span>
-                <span className="flex min-w-0 flex-wrap items-center gap-1.5 pl-6 sm:pl-0">
-                  <span className="text-meta text-muted-foreground sm:sr-only">Allowed hosts</span>
-                  {secret.hosts.map((host, index) => (
-                    <code
-                      key={index}
-                      className="max-w-full rounded-sm bg-muted px-2 py-0.5 text-meta [overflow-wrap:anywhere]"
-                    >
-                      {host}
-                    </code>
-                  ))}
-                </span>
-              </summary>
+            <div key={secret.id} className="relative border-b border-border/60 last:border-0">
+              <details className="group">
+                <summary
+                  className={`grid ${columns} cursor-pointer list-none items-center gap-y-2 py-3.5 pl-4 hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden`}
+                >
+                  <span className="flex min-w-0 items-center gap-2 font-mono text-body font-semibold [overflow-wrap:anywhere]">
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="size-4 shrink-0 text-muted-foreground group-open:rotate-90"
+                    />
+                    {secret.name}
+                  </span>
+                  <span className="flex min-w-0 flex-wrap items-center gap-1.5 pl-6 sm:pl-0">
+                    <span className="text-meta text-muted-foreground sm:sr-only">Allowed hosts</span>
+                    {secret.hosts.map((host, index) => (
+                      <code
+                        key={index}
+                        className="max-w-full rounded-sm bg-muted px-2 py-0.5 text-meta [overflow-wrap:anywhere]"
+                      >
+                        {host}
+                      </code>
+                    ))}
+                  </span>
+                </summary>
+                <div className="border-t border-border/60 bg-muted/30 px-4 py-4 sm:pl-10">
+                  <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-meta [&>dt]:text-muted-foreground [&>dd]:font-mono [&>dd]:[overflow-wrap:anywhere]">
+                    <dt>Request headers</dt>
+                    <dd>
+                      {Object.entries(secret.headers).map(([name, template]) => (
+                        <div key={name} className="whitespace-pre-wrap">
+                          {name}: {template}
+                        </div>
+                      ))}
+                    </dd>
+                    <dt>Guest placeholder</dt>
+                    <dd>{secret.placeholder}</dd>
+                    <dt>Secret ID</dt>
+                    <dd>{secret.id}</dd>
+                  </dl>
+                </div>
+              </details>
               {canWrite && (
                 <TooltipButton
                   variant="quiet"
@@ -173,23 +191,7 @@ function OrganizationSecrets({ org, canRead, canWrite }: { org: string; canRead:
                   <Trash aria-hidden="true" />
                 </TooltipButton>
               )}
-              <div className="border-t border-border/60 bg-muted/30 px-4 py-4 sm:pl-10">
-                <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-meta [&>dt]:text-muted-foreground [&>dd]:font-mono [&>dd]:[overflow-wrap:anywhere]">
-                  <dt>Request headers</dt>
-                  <dd>
-                    {Object.entries(secret.headers).map(([name, template]) => (
-                      <div key={name} className="whitespace-pre-wrap">
-                        {name}: {template}
-                      </div>
-                    ))}
-                  </dd>
-                  <dt>Guest placeholder</dt>
-                  <dd>{secret.placeholder}</dd>
-                  <dt>Secret ID</dt>
-                  <dd>{secret.id}</dd>
-                </dl>
-              </div>
-            </details>
+            </div>
           ))}
         </section>
       )}

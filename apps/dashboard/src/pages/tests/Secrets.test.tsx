@@ -69,8 +69,7 @@ function submit() {
   click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Create secret' }))
 }
 async function selectDelete() {
-  click(await screen.findByText(original.name))
-  click(button('Delete secret registry'))
+  click(await screen.findByRole('button', { name: 'Delete secret registry' }))
 }
 function deferred() {
   let finish!: (value: Reply) => void
@@ -102,7 +101,7 @@ afterEach(() => {
 })
 
 describe('organization secrets', () => {
-  it('shows every allowed host in the summary and puts deletion inside the expanded details', async () => {
+  it('shows every host and lets writers confirm deletion while details are closed', async () => {
     const hosts = ['ghcr.io', 'registry.example.test']
     respond = () => reply(200, { secrets: [{ ...original, hosts }] })
     render()
@@ -111,12 +110,18 @@ describe('organization secrets', () => {
     const summary = name.closest('summary')!
     for (const host of hosts) expect(within(summary).getByText(host)).toBeTruthy()
     expect(details.open).toBe(false)
+    const remove = button('Delete secret registry')
+    expect(details.contains(remove)).toBe(false)
+    click(remove)
+    const dialog = screen.getByRole('dialog')
+    expect(dialog.textContent).toContain('Delete registry?')
+    expect(details.open).toBe(false)
+    click(within(dialog).getByRole('button', { name: 'Cancel' }))
+    expect(details.open).toBe(false)
+    expect(requests.map((request) => request.method)).toEqual(['get'])
     click(summary)
     expect(details.open).toBe(true)
-    const remove = within(details).getByRole('button', { name: 'Delete secret registry' })
-    expect(summary.contains(remove)).toBe(false)
-    click(remove)
-    expect(screen.getByRole('dialog').textContent).toContain('Delete registry?')
+    expect(button('Delete secret registry')).toBe(remove)
   })
   it('pages read-only routing metadata using the opaque cursor and selected organization', async () => {
     session.write = false

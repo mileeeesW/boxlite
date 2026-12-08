@@ -1800,7 +1800,9 @@ Each template takes one literal `{value}`.
 Closing the form, creating the secret or
 switching organizations clears the draft. Saved records show routing metadata.
 
-To remove a secret, expand its row, select the trash icon on the right and confirm the secret name.
+With `write:secrets`, each row has a trash icon on the right, visible even when details are closed.
+Select it and confirm the secret name to delete the record.
+
 A Box that references the secret prevents removal, even while stopped. Destroy the
 referencing Box before retrying.
 
