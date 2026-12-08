@@ -6,17 +6,16 @@ import type { SecretMetadata, SecretSpec } from '@/api/secret-types'
 import { BoxliteError } from '@/api/errors'
 import { AsciiButton } from '@/components/ascii'
 import { CreateSecretDialog } from '@/components/CreateSecretDialog'
+import TooltipButton from '@/components/TooltipButton'
 import { ResourceEmptyState, ResourceErrorState, ResourceLoadingState } from '@/components/ResourceLayout'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from '@/components/ui/dialog'
-import { ChevronRight, KeyRound, Plus } from '@/components/ui/icon'
+import { ChevronRight, KeyRound, Plus, Trash } from '@/components/ui/icon'
 import { useApi } from '@/hooks/useApi'
 import { usePageTitle } from '@/hooks/usePageTitle'
 import { useSelectedOrganization } from '@/hooks/useSelectedOrganization'
 
 const statusOf = (error: unknown) => (error instanceof BoxliteError ? error.statusCode : undefined)
 const denied = 'You do not have permission to perform this action.'
-
-const columns = 'sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-x-6'
 
 const creationErrors: Record<number, string> = {
   400: 'Check the secret fields, allowed hosts and header templates.',
@@ -99,6 +98,7 @@ function OrganizationSecrets({ org, canRead, canWrite }: { org: string; canRead:
     }
   }
 
+  const columns = `sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-x-6 ${canWrite ? 'pr-14' : 'pr-4'}`
   const next = list.data?.next_page_token
   return (
     <main className="page-container space-y-5 pt-5 lg:pt-[26px]">
@@ -138,9 +138,9 @@ function OrganizationSecrets({ org, canRead, canWrite }: { org: string; canRead:
             <span>Allowed hosts</span>
           </div>
           {list.data.secrets.map((secret) => (
-            <details key={secret.id} className="group border-b border-border/60 last:border-0">
+            <details key={secret.id} className="group relative border-b border-border/60 last:border-0">
               <summary
-                className={`grid ${columns} cursor-pointer list-none items-center gap-y-2 px-4 py-3.5 hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden`}
+                className={`grid ${columns} cursor-pointer list-none items-center gap-y-2 py-3.5 pl-4 hover:bg-accent/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-ring [&::-webkit-details-marker]:hidden`}
               >
                 <span className="flex min-w-0 items-center gap-2 font-mono text-body font-semibold [overflow-wrap:anywhere]">
                   <ChevronRight
@@ -161,7 +161,19 @@ function OrganizationSecrets({ org, canRead, canWrite }: { org: string; canRead:
                   ))}
                 </span>
               </summary>
-              <div className="space-y-3 border-t border-border/60 bg-muted/30 px-4 py-4 sm:pl-10">
+              {canWrite && (
+                <TooltipButton
+                  variant="quiet"
+                  size="icon"
+                  className="absolute right-3 top-2"
+                  tooltipText={`Delete secret ${secret.name}`}
+                  disabled={busy}
+                  onClick={() => showDialog({ id: secret.id, name: secret.name })}
+                >
+                  <Trash aria-hidden="true" />
+                </TooltipButton>
+              )}
+              <div className="border-t border-border/60 bg-muted/30 px-4 py-4 sm:pl-10">
                 <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-meta [&>dt]:text-muted-foreground [&>dd]:font-mono [&>dd]:[overflow-wrap:anywhere]">
                   <dt>Request headers</dt>
                   <dd>
@@ -176,17 +188,6 @@ function OrganizationSecrets({ org, canRead, canWrite }: { org: string; canRead:
                   <dt>Secret ID</dt>
                   <dd>{secret.id}</dd>
                 </dl>
-                {canWrite && (
-                  <AsciiButton
-                    size="sm"
-                    variant="quiet-danger"
-                    disabled={busy}
-                    aria-label={`Delete secret ${secret.name}`}
-                    onClick={() => showDialog({ id: secret.id, name: secret.name })}
-                  >
-                    Delete secret
-                  </AsciiButton>
-                )}
               </div>
             </details>
           ))}

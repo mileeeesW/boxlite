@@ -1800,7 +1800,7 @@ Each template takes one literal `{value}`.
 Closing the form, creating the secret or
 switching organizations clears the draft. Saved records show routing metadata.
 
-To remove a secret, expand its row, choose **Delete secret** and confirm the name.
+To remove a secret, expand its row, select the trash icon on the right and confirm the secret name.
 A Box that references the secret prevents removal, even while stopped. Destroy the
 referencing Box before retrying.
 
