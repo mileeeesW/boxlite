@@ -34,7 +34,7 @@ func (sdk agentResourceSDK) register(group *gin.RouterGroup, lookup agentBoxLook
 			return
 		}
 		ctx := c.Request.Context()
-		box, err := lookup(ctx, c.Param("boxId"))
+		box, err := lookup.forAgent(ctx, c.Param("boxId"), request.Agent)
 		if err != nil {
 			writeAgentError(c, err)
 			return

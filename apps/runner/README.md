@@ -68,6 +68,11 @@ Disconnecting an observer releases its subscription. The agent can continue
 processing the turn. Runner shutdown signals active streams to exit, and each
 write and flush has a deadline.
 
+On a provisioned Runner, run
+`BOXLITE_TEST_RUNNER_OPENCODE=1 make test:integration:runner:agents`.
+This uses the mounted release without copying a CLI into the image. The test
+restarts the Box after creation and gets the session before the next request.
+
 To verify observer release on a real VM, set `BOXLITE_TEST_OPENCODE_BINARY`
 to the OpenCode 2.2.2 glibc Linux executable for the VM architecture and run
 `make test:integration:runner:agents`. The test opens an SSE subscription,
@@ -111,7 +116,9 @@ create reserves `/opt/boxlite/agents/opencode` for a read-only host bind.
 Overlapping user volumes and incomplete installs fail creation. A host without
 the installation directory keeps the SDK's image CLI behavior.
 
-The Agent routes call `PrepareOpenCode` before SDK create and lookup.
+The OpenCode POST handler calls `PrepareOpenCode` after validating the request.
+The shared session lookup also calls it before SDK Get, including when the
+first request after a restart opens an event stream or sends a turn.
 Concurrent callers share one preparation per Box. Later calls check again
 so a restarted Box can recover. The SDK handles authentication and sessions.
 

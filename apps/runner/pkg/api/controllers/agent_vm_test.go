@@ -42,7 +42,8 @@ type agentTestVM struct {
 func newAgentTestVM(t *testing.T, ctx context.Context) *agentTestVM {
 	t.Helper()
 	binary := os.Getenv("BOXLITE_TEST_OPENCODE_BINARY")
-	if binary == "" {
+	managed := os.Getenv("BOXLITE_TEST_RUNNER_OPENCODE") == "1"
+	if !managed && binary == "" {
 		t.Skip("set BOXLITE_TEST_OPENCODE_BINARY to the guest OpenCode binary")
 	}
 	waiting := make(chan struct{})
@@ -103,6 +104,7 @@ func newAgentTestVM(t *testing.T, ctx context.Context) *agentTestVM {
 	outbound := true
 	boxID, _, err := client.Create(ctx, dto.CreateBoxDTO{
 		Id: boxName, Image: image, MemoryQuota: 1, OutboundEnabled: &outbound,
+		Env:        map[string]string{"HOME": "/root", "PATH": "/usr/local/bin:/usr/bin:/bin"},
 		Entrypoint: []string{"sleep"}, Cmd: []string{"infinity"},
 	})
 	if boxID != "" {
@@ -127,10 +129,16 @@ func newAgentTestVM(t *testing.T, ctx context.Context) *agentTestVM {
 	if err := os.WriteFile(configFile, []byte(cfg), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := box.CopyInto(ctx, binary, "/usr/local/bin/opencode"); err != nil {
-		t.Fatal(err)
+	if !managed {
+		if err := box.CopyInto(ctx, binary, "/usr/local/bin/opencode"); err != nil {
+			t.Fatal(err)
+		}
 	}
-	exec, err := box.Exec(ctx, "sh", "-c", "chmod 755 /usr/local/bin/opencode && mkdir -p /root/.config/opencode")
+	prepare := "chmod 755 /usr/local/bin/opencode"
+	if managed {
+		prepare = `test "$(command -v opencode)" = /opt/boxlite/agents/opencode/opencode`
+	}
+	exec, err := box.Exec(ctx, "sh", "-c", prepare+" && mkdir -p /root/.config/opencode")
 	if err != nil || exec.ExitCode != 0 {
 		t.Fatalf("prepare OpenCode: %v %v", exec, err)
 	}
@@ -158,6 +166,26 @@ func newAgentTestVM(t *testing.T, ctx context.Context) *agentTestVM {
 		server:     server, waiting: waiting, observerDone: observerDone, releaseModel: releaseModel, stopStreams: stopStreams,
 	}
 	vm.agentID, vm.agentPath = vm.createAgent(t, ctx)
+	if managed {
+		if err := client.Stop(ctx, boxName, false); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := client.Start(ctx, boxName, nil, nil); err != nil {
+			t.Fatal(err)
+		}
+		vm.box, err = client.GetBox(ctx, boxName)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp, err := vm.request(ctx, http.MethodGet, vm.agentPath, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("get after restart: HTTP %d", resp.StatusCode)
+		}
+	}
 	return vm
 }
 

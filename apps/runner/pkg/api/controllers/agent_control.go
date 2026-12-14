@@ -13,6 +13,7 @@ import (
 	"strings"
 
 	boxlite "github.com/boxlite-ai/boxlite/sdks/go"
+	runnerbox "github.com/boxlite-ai/runner/pkg/boxlite"
 	"github.com/boxlite-ai/runner/pkg/runner"
 	"github.com/gin-gonic/gin"
 )
@@ -34,8 +35,21 @@ func lookupAgentBox(ctx context.Context, boxID string) (*boxlite.Box, error) {
 	return r.Boxlite.GetBox(ctx, boxID)
 }
 
-func (lookup agentBoxLookup) resolve(ctx context.Context, boxID, agentID string) (*boxlite.Box, *boxlite.Agent, error) {
+func (lookup agentBoxLookup) forAgent(ctx context.Context, boxID, implementation string) (*boxlite.Box, error) {
 	box, err := lookup(ctx, boxID)
+	if err != nil || implementation != "opencode" {
+		return box, err
+	}
+	if err := runnerbox.PrepareOpenCode(ctx, box); err != nil {
+		return nil, err
+	}
+	return box, nil
+}
+
+func (lookup agentBoxLookup) resolve(ctx context.Context, boxID, agentID string) (*boxlite.Box, *boxlite.Agent, error) {
+	// A lookup can be the first request after restart. OpenCode is the only
+	// hosted session type.
+	box, err := lookup.forAgent(ctx, boxID, "opencode")
 	if err != nil {
 		return nil, nil, err
 	}
